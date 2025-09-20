@@ -1,0 +1,74 @@
+services:
+  api:
+    build:
+      context: ./api
+      dockerfile: Dockerfile
+    container_name: mcl-api
+    env_file:
+      - ./api/.env
+    environment:
+      - TZ=Europe/Madrid
+      - NODE_ENV=production
+      - PORT=3000
+    ports:
+      - "3000:3000"
+    depends_on:
+      - redis
+      - postgres
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: "http://172.16.0.10:3000"
+    container_name: mcl-web
+    environment:
+      - TZ=Europe/Madrid
+    depends_on:
+      - api
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: mcl-redis
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    environment:
+      - TZ=Europe/Madrid
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: mcl-postgres
+    environment:
+      - TZ=Europe/Madrid
+      - POSTGRES_USER=mcl
+      - POSTGRES_PASSWORD=mclpass
+      - POSTGRES_DB=mcldb
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mcl -d mcldb"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  redis_data:
+  pg_data:
